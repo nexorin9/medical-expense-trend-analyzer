@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>科室医疗收入归因分析器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+            color: white;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            text-align: center;
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        header p {
+            text-align: center;
+            margin-top: 8px;
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #1a73e8;
+            border-bottom: 2px solid #e8f0fe;
+            padding-bottom: 10px;
+        }
+
+        .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #555;
+            font-size: 14px;
+        }
+
+        .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+            background-color: white;
+        }
+
+        .form-group select:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 3px rgba(26,115,232,0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background-color: #1a73e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #1557b0;
+        }
+
+        .btn-primary:disabled {
+            background-color: #a8c7fa;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: #f8f9fa;
+            color: #1a73e8;
+            border: 1px solid #dadce0;
+        }
+
+        .btn-secondary:hover {
+            background-color: #e8f0fe;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #e8f0fe;
+            border-top-color: #1a73e8;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background-color: #fce8e6;
+            color: #c5221f;
+            padding: 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid #fdc7c5;
+        }
+
+        /* Summary Cards */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .summary-card.success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .summary-card.warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .summary-card-label {
+            font-size: 13px;
+            opacity: 0.9;
+            margin-bottom: 8px;
+        }
+
+        .summary-card-value {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        /* Table Styles */
+        .table-container {
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        thead {
+            background-color: #f8f9fa;
+        }
+
+        th {
+            padding: 14px 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 2px solid #e8e8e8;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        tbody tr:hover {
+            background-color: #f8f9ff;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .positive {
+            color: #188038;
+        }
+
+        .negative {
+            color: #d93025;
+        }
+
+        .dept-header {
+            background-color: #e8f0fe !important;
+            font-weight: 600;
+        }
+
+        .dept-header td {
+            border-bottom: 2px solid #c2d7fb;
+        }
+
+        .verification-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .verification-pass {
+            background-color: #e6f4ea;
+            color: #137333;
+        }
+
+        .verification-fail {
+            background-color: #fce8e6;
+            color: #c5221f;
+        }
+
+        .factor-row td {
+            padding-left: 30px;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .factor-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        .factor-weight { background-color: #4285f4; }
+        .factor-volume { background-color: #34a853; }
+        .factor-mix { background-color: #fbbc04; }
+        .factor-residual { background-color: #ea4335; }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .form-row {
+                flex-direction: column;
+            }
+
+            .btn-group {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            header h1 {
+                font-size: 22px;
+            }
+
+            .charts-row {
+                flex-direction: column;
+            }
+
+            .chart-container {
+                min-width: 100%;
+            }
+        }
+
+        /* Chart Styles */
+        .charts-section {
+            margin-bottom: 24px;
+        }
+
+        .charts-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-container {
+            flex: 1;
+            min-width: 400px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .chart-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #1a73e8;
+        }
+
+        .chart-canvas-wrapper {
+            position: relative;
+            height: 300px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>科室医疗收入归因分析器</h1>
+        <p>将科室月度收入变化分解为 DRG 权重因子、服务量因子、病种结构因子</p>
+    </header>
+
+    <div class="container">
+        <!-- Query Form -->
+        <div class="card">
+            <div class="card-title">分析条件</div>
+            <form id="analyzeForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="baselineMonth">基准月份</label>
+                        <select id="baselineMonth" required>
+                            <option value="">请选择基准月份</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="currentMonth">对比月份</label>
+                        <select id="currentMonth" required>
+                            <option value="">请选择对比月份</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="deptSelect">科室（可多选）</label>
+                        <select id="deptSelect" multiple>
+                        </select>
+                    </div>
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary" id="analyzeBtn">执行分析</button>
+                    <button type="button" class="btn btn-secondary" id="clearBtn">清除选择</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Error Container -->
+        <div id="errorContainer"></div>
+
+        <!-- Loading State -->
+        <div id="loadingContainer" style="display: none;">
+            <div class="card">
+                <div class="loading">正在加载数据...</div>
+            </div>
+        </div>
+
+        <!-- Results Container -->
+        <div id="resultsContainer" style="display: none;">
+            <!-- Summary Cards -->
+            <div class="summary-cards" id="summaryCards"></div>
+
+            <!-- Charts Section -->
+            <div class="charts-section" id="chartsSection">
+                <div class="charts-row">
+                    <div class="chart-container">
+                        <div class="chart-title">因子贡献比例分析</div>
+                        <div class="chart-canvas-wrapper">
+                            <canvas id="factorChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <div class="chart-title">科室收入趋势对比</div>
+                        <div class="chart-canvas-wrapper">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Ledger Table -->
+            <div class="card">
+                <div class="card-title">归因分析台账</div>
+                <div class="table-container">
+                    <table id="ledgerTable">
+                        <thead>
+                            <tr>
+                                <th>科室</th>
+                                <th class="text-right">基准期收入</th>
+                                <th class="text-right">对比期收入</th>
+                                <th class="text-right">收入变化</th>
+                                <th class="text-right">变化率</th>
+                                <th class="text-center">验证</th>
+                                <th>因子明细</th>
+                                <th class="text-right">贡献金额</th>
+                                <th class="text-right">贡献占比</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledgerBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="card">
+            <div class="empty-state">
+                <div class="empty-state-icon">📊</div>
+                <p>请选择基准月份和对比月份，然后点击"执行分析"</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Base URL - assume Flask runs on same host
+        const API_BASE = '';
+
+        // Global state
+        let availableDepts = [];
+        let availableMonths = [];
+        let factorChart = null;
+        let trendChart = null;
+
+        // DOM Elements
+        const form = document.getElementById('analyzeForm');
+        const baselineMonthSelect = document.getElementById('baselineMonth');
+        const currentMonthSelect = document.getElementById('currentMonth');
+        const deptSelect = document.getElementById('deptSelect');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const loadingContainer = document.getElementById('loadingContainer');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const emptyState = document.getElementById('emptyState');
+        const errorContainer = document.getElementById('errorContainer');
+        const summaryCards = document.getElementById('summaryCards');
+        const ledgerBody = document.getElementById('ledgerBody');
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadInitialData();
+            setupEventListeners();
+        });
+
+        // Load departments and metadata
+        async function loadInitialData() {
+            try {
+                // Load departments
+                const deptsResponse = await fetch(`${API_BASE}/api/depts`);
+                if (!deptsResponse.ok) throw new Error('加载科室列表失败');
+                const deptsData = await deptsResponse.json();
+                availableDepts = deptsData.depts || [];
+
+                // Populate department select
+                availableDepts.forEach(dept => {
+                    const option = document.createElement('option');
+                    option.value = dept.dept_code;
+                    option.textContent = `${dept.dept_name} (${dept.dept_type})`;
+                    deptSelect.appendChild(option);
+                });
+
+                // Load metadata for months
+                const metaResponse = await fetch(`${API_BASE}/api/metadata`);
+                if (!metaResponse.ok) throw new Error('加载元数据失败');
+                const metaData = await metaResponse.json();
+
+                if (metaData.month_range && metaData.month_range.length === 2) {
+                    const [startMonth, endMonth] = metaData.month_range;
+                    availableMonths = generateMonthRange(startMonth, endMonth);
+                    populateMonthSelects();
+                }
+
+            } catch (error) {
+                showError(`初始化失败: ${error.message}`);
+            }
+        }
+
+        // Generate array of months between start and end (YYYYMM format)
+        function generateMonthRange(startMonth, endMonth) {
+            const months = [];
+            let current = parseInt(startMonth);
+            const end = parseInt(endMonth);
+
+            while (current <= end) {
+                months.push(current.toString());
+                // Increment month
+                const year = Math.floor(current / 100);
+                const month = current % 100;
+                if (month === 12) {
+                    current = (year + 1) * 100 + 1;
+                } else {
+                    current = year * 100 + month + 1;
+                }
+            }
+
+            return months;
+        }
+
+        // Format YYYYMM to human readable
+        function formatMonth(yyyymm) {
+            const year = yyyymm.substring(0, 4);
+            const month = yyyymm.substring(4, 6);
+            return `${year}年${parseInt(month)}月`;
+        }
+
+        // Populate month selects
+        function populateMonthSelects() {
+            const defaultBaseline = availableMonths.length > 1 ? availableMonths[0] : '';
+            const defaultCurrent = availableMonths.length > 1 ? availableMonths[1] : '';
+
+            availableMonths.forEach(month => {
+                const option1 = document.createElement('option');
+                option1.value = month;
+                option1.textContent = formatMonth(month);
+                baselineMonthSelect.appendChild(option1);
+
+                const option2 = document.createElement('option');
+                option2.value = month;
+                option2.textContent = formatMonth(month);
+                currentMonthSelect.appendChild(option2);
+            });
+
+            // Set defaults if available
+            if (defaultBaseline) baselineMonthSelect.value = defaultBaseline;
+            if (defaultCurrent) currentMonthSelect.value = defaultCurrent;
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            form.addEventListener('submit', handleSubmit);
+            clearBtn.addEventListener('click', handleClear);
+        }
+
+        // Handle form submission
+        async function handleSubmit(e) {
+            e.preventDefault();
+
+            const baselineMonth = baselineMonthSelect.value;
+            const currentMonth = currentMonthSelect.value;
+
+            if (!baselineMonth || !currentMonth) {
+                showError('请选择基准月份和对比月份');
+                return;
+            }
+
+            if (baselineMonth === currentMonth) {
+                showError('基准月份和对比月份不能相同');
+                return;
+            }
+
+            // Get selected departments
+            const selectedDepts = Array.from(deptSelect.selectedOptions)
+                .map(opt => opt.value)
+                .filter(v => v);
+
+            // Show loading
+            hideError();
+            showLoading(true);
+            resultsContainer.style.display = 'none';
+            emptyState.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/analyze`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        baseline_month: baselineMonth,
+                        current_month: currentMonth,
+                        dept_codes: selectedDepts.length > 0 ? selectedDepts : null
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || '分析请求失败');
+                }
+
+                const result = await response.json();
+                renderResults(result);
+
+            } catch (error) {
+                showError(error.message);
+                emptyState.style.display = 'block';
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Handle clear button
+        function handleClear() {
+            baselineMonthSelect.selectedIndex = 0;
+            currentMonthSelect.selectedIndex = 0;
+            Array.from(deptSelect.options).forEach(opt => opt.selected = false);
+            hideError();
+            resultsContainer.style.display = 'none';
+            emptyState.style.display = 'block';
+        }
+
+        // Render analysis results
+        function renderResults(data) {
+            if (!data.departments || data.departments.length === 0) {
+                showError('没有找到分析数据');
+                return;
+            }
+
+            // Render summary cards
+            renderSummaryCards(data.summary, data.baseline_month, data.current_month);
+
+            // Render ledger table
+            renderLedgerTable(data.departments);
+
+            // Render factor contribution chart
+            renderFactorChart(data.departments, data.baseline_month, data.current_month);
+
+            // Fetch and render trend chart
+            fetchAndRenderTrendChart(data.departments);
+
+            // Show results
+            resultsContainer.style.display = 'block';
+        }
+
+        // Render summary cards
+        function renderSummaryCards(summary, baselineMonth, currentMonth) {
+            const change = summary.total_absolute_change || 0;
+            const changePercent = (summary.total_relative_change || 0) * 100;
+            const isPositive = change >= 0;
+
+            summaryCards.innerHTML = `
+                <div class="summary-card">
+                    <div class="summary-card-label">基准期（${formatMonth(baselineMonth)}）</div>
+                    <div class="summary-card-value">¥${formatNumber(summary.total_baseline_income || 0)}</div>
+                </div>
+                <div class="summary-card ${isPositive ? 'success' : 'warning'}">
+                    <div class="summary-card-label">对比期（${formatMonth(currentMonth)}）</div>
+                    <div class="summary-card-value">¥${formatNumber(summary.total_current_income || 0)}</div>
+                </div>
+                <div class="summary-card ${isPositive ? 'success' : 'warning'}">
+                    <div class="summary-card-label">收入变化</div>
+                    <div class="summary-card-value">${isPositive ? '+' : ''}¥${formatNumber(Math.abs(change))}</div>
+                </div>
+                <div class="summary-card ${isPositive ? 'success' : 'warning'}">
+                    <div class="summary-card-label">变化率</div>
+                    <div class="summary-card-value">${isPositive ? '+' : ''}${changePercent.toFixed(2)}%</div>
+                </div>
+            `;
+        }
+
+        // Render ledger table
+        function renderLedgerTable(departments) {
+            let html = '';
+
+            departments.forEach(dept => {
+                const isPositiveChange = dept.absolute_change >= 0;
+                const changeClass = dept.absolute_change >= 0 ? 'positive' : 'negative';
+                const verificationClass = dept.verification ? 'verification-pass' : 'verification-fail';
+                const verificationText = dept.verification ? '通过' : '未通过';
+
+                // Department header row
+                html += `
+                    <tr class="dept-header">
+                        <td>${dept.dept_name}</td>
+                        <td class="text-right">¥${formatNumber(dept.baseline_income)}</td>
+                        <td class="text-right">¥${formatNumber(dept.current_income)}</td>
+                        <td class="text-right ${changeClass}">${isPositiveChange ? '+' : ''}¥${formatNumber(dept.absolute_change)}</td>
+                        <td class="text-right ${changeClass}">${isPositiveChange ? '+' : ''}${(dept.relative_change * 100).toFixed(2)}%</td>
+                        <td class="text-center"><span class="verification-badge ${verificationClass}">${verificationText}</span></td>
+                        <td colspan="3"></td>
+                    </tr>
+                `;
+
+                // Factor detail rows
+                dept.factors.forEach(factor => {
+                    const factorClass = getFactorClass(factor.factor_key);
+                    const factorValue = factor.factor_value;
+                    const isPositiveFactor = factorValue >= 0;
+
+                    html += `
+                        <tr class="factor-row">
+                            <td></td>
+                            <td colspan="5"></td>
+                            <td><span class="factor-indicator ${factorClass}"></span>${factor.factor_name}</td>
+                            <td class="text-right ${isPositiveFactor ? 'positive' : 'negative'}">${isPositiveFactor ? '+' : ''}¥${formatNumber(Math.abs(factorValue))}</td>
+                            <td class="text-right">${factor.factor_percentage.toFixed(2)}%</td>
+                        </tr>
+                    `;
+                });
+            });
+
+            ledgerBody.innerHTML = html;
+        }
+
+        // Get CSS class for factor type
+        function getFactorClass(factorKey) {
+            switch (factorKey) {
+                case 'weight_factor': return 'factor-weight';
+                case 'volume_factor': return 'factor-volume';
+                case 'mix_factor': return 'factor-mix';
+                case 'residual': return 'factor-residual';
+                default: return '';
+            }
+        }
+
+        // Render factor contribution bar chart
+        function renderFactorChart(departments, baselineMonth, currentMonth) {
+            const ctx = document.getElementById('factorChart').getContext('2d');
+
+            // Destroy existing chart if exists
+            if (factorChart) {
+                factorChart.destroy();
+            }
+
+            // Aggregate factor contributions across all departments
+            const factorTotals = {
+                'weight_factor': 0,
+                'volume_factor': 0,
+                'mix_factor': 0,
+                'residual': 0
+            };
+            const factorNames = {
+                'weight_factor': 'DRG权重因子',
+                'volume_factor': '服务量因子',
+                'mix_factor': '病种结构因子',
+                'residual': '残差/交互项'
+            };
+            const factorColors = {
+                'weight_factor': '#4285f4',
+                'volume_factor': '#34a853',
+                'mix_factor': '#fbbc04',
+                'residual': '#ea4335'
+            };
+
+            departments.forEach(dept => {
+                dept.factors.forEach(factor => {
+                    if (factorTotals.hasOwnProperty(factor.factor_key)) {
+                        factorTotals[factor.factor_key] += Math.abs(factor.factor_value);
+                    }
+                });
+            });
+
+            const labels = Object.keys(factorTotals).map(k => factorNames[k]);
+            const data = Object.keys(factorTotals).map(k => factorTotals[k]);
+            const colors = Object.keys(factorTotals).map(k => factorColors[k]);
+
+            factorChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '贡献金额（元）',
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: colors.map(c => c),
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return '¥' + formatNumber(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '¥' + formatNumber(value);
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: '贡献金额'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Fetch trend data and render trend chart
+        async function fetchAndRenderTrendChart(departments) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+
+            // Destroy existing chart if exists
+            if (trendChart) {
+                trendChart.destroy();
+            }
+
+            // Get selected department codes
+            const selectedDepts = departments.map(d => d.dept_code);
+
+            if (selectedDepts.length === 0) {
+                return;
+            }
+
+            // Fetch trend data for each department
+            const trendDataMap = {};
+            const allMonths = new Set();
+
+            try {
+                for (const deptCode of selectedDepts.slice(0, 5)) { // Limit to 5 departments
+                    const response = await fetch(`${API_BASE}/api/depts/${deptCode}/trend`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        trendDataMap[deptCode] = data;
+                        data.trend.forEach(t => allMonths.add(t.month));
+                    }
+                }
+
+                // Sort months
+                const sortedMonths = Array.from(allMonths).sort();
+
+                // Prepare datasets
+                const datasets = [];
+                const colors = ['#4285f4', '#34a853', '#fbbc04', '#ea4335', '#9c27b0'];
+
+                Object.keys(trendDataMap).forEach((deptCode, index) => {
+                    const deptData = trendDataMap[deptCode];
+                    const data = sortedMonths.map(month => {
+                        const monthData = deptData.trend.find(t => t.month === month);
+                        return monthData ? monthData.income_amount : null;
+                    });
+
+                    datasets.push({
+                        label: deptData.dept_name,
+                        data: data,
+                        borderColor: colors[index % colors.length],
+                        backgroundColor: colors[index % colors.length] + '33',
+                        tension: 0.3,
+                        fill: false,
+                        spanGaps: true
+                    });
+                });
+
+                // Format month labels
+                const formattedMonths = sortedMonths.map(m => formatMonth(m));
+
+                trendChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: formattedMonths,
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ¥' + formatNumber(context.raw);
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return '¥' + formatNumber(value);
+                                    }
+                                },
+                                title: {
+                                    display: true,
+                                    text: '收入金额'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: '月份'
+                                }
+                            }
+                        }
+                    }
+                });
+
+            } catch (error) {
+                console.error('Failed to load trend data:', error);
+            }
+        }
+
+        // Format number with thousand separators
+        function formatNumber(num) {
+            return Math.round(num).toLocaleString('zh-CN');
+        }
+
+        // Show/hide loading
+        function showLoading(show) {
+            loadingContainer.style.display = show ? 'block' : 'none';
+            analyzeBtn.disabled = show;
+        }
+
+        // Show error message
+        function showError(message) {
+            errorContainer.innerHTML = `<div class="error-message">${message}</div>`;
+            errorContainer.style.display = 'block';
+        }
+
+        // Hide error message
+        function hideError() {
+            errorContainer.innerHTML = '';
+            errorContainer.style.display = 'none';
+        }
+    </script>
+</body>
+</html>

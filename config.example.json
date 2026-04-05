@@ -1,0 +1,11 @@
+{
+  "data_dir": "data",
+  "default_periods": 6,
+  "flask_host": "0.0.0.0",
+  "flask_port": 5000,
+  "flask_debug": false,
+  "log_level": "INFO",
+  "log_dir": "logs",
+  "default_depts": [],
+  "output_format": "console"
+}
